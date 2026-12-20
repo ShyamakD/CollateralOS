@@ -7,7 +7,7 @@ import {
   useReadContracts,
   useWriteContract,
 } from 'wagmi'
-import { parseAbiItem, type Address, zeroAddress } from 'viem'
+import { parseAbi, parseAbiItem, type Address, zeroAddress } from 'viem'
 import { abis } from '../config/contracts'
 import { useDeployments } from '../hooks/useDeployments'
 import { NotDeployed } from '../components/NotDeployed'
@@ -19,6 +19,16 @@ import { WaterfallChart, type WaterfallRow } from '../components/WaterfallChart'
 import { HoldersTable, type HolderRow } from '../components/HoldersTable'
 import { formatUsdc, MAX_UINT256, parseUsdcInput, payoffWithBuffer } from '../lib/format'
 import { shortAddress } from '../config/hardhatAccounts'
+import { useCureCountdown } from '../hooks/useCureCountdown'
+
+const auctionAbi = parseAbi([
+  'function currentAuctionPrice() view returns (uint256)',
+  'function auctionStartedAt() view returns (uint64)',
+  'function auctionDuration() view returns (uint64)',
+  'function auctionStartPrice() view returns (uint256)',
+  'function auctionReservePrice() view returns (uint256)',
+  'function buyCollateral(uint256 maxPrice)',
+])
 
 export function LoanDetail() {
   const { address: loanParam } = useParams()
@@ -31,7 +41,7 @@ export function LoanDetail() {
   const [depositAmount, setDepositAmount] = useState('1000000')
   const [revenueAmount, setRevenueAmount] = useState('700000')
   const [repayAmount, setRepayAmount] = useState('')
-  const [liquidatePrice, setLiquidatePrice] = useState('5200000')
+  const [maxAuctionPrice, setMaxAuctionPrice] = useState('7200000')
   const [actionError, setActionError] = useState<string | null>(null)
   const [waterfall, setWaterfall] = useState<WaterfallRow[]>([])
   const [holders, setHolders] = useState<HolderRow[]>([])
@@ -94,6 +104,30 @@ export function LoanDetail() {
     functionName: 'minTicket',
     query: { enabled: !!vault },
   })
+
+  const auctionReads = useReadContracts({
+    contracts:
+      vault && status === 4
+        ? [
+            { address: vault, abi: auctionAbi, functionName: 'currentAuctionPrice' },
+            { address: vault, abi: auctionAbi, functionName: 'auctionStartedAt' },
+            { address: vault, abi: auctionAbi, functionName: 'auctionDuration' },
+            { address: vault, abi: auctionAbi, functionName: 'auctionStartPrice' },
+            { address: vault, abi: auctionAbi, functionName: 'auctionReservePrice' },
+          ]
+        : [],
+    query: { enabled: !!vault && status === 4, refetchInterval: 3_000 },
+  })
+  const auctionPrice = auctionReads.data?.[0]?.result as bigint | undefined
+  const auctionStartedAt = auctionReads.data?.[1]?.result as bigint | undefined
+  const auctionDuration = auctionReads.data?.[2]?.result as bigint | undefined
+  const auctionStartPrice = auctionReads.data?.[3]?.result as bigint | undefined
+  const auctionReservePrice = auctionReads.data?.[4]?.result as bigint | undefined
+  const auctionEndsAt =
+    auctionStartedAt !== undefined && auctionDuration !== undefined
+      ? auctionStartedAt + auctionDuration
+      : undefined
+  const auctionCountdown = useCureCountdown(auctionEndsAt)
 
   const refreshEvents = useCallback(async () => {
     if (!loan || !vault || !shareToken || !publicClient) return
@@ -308,16 +342,16 @@ export function LoanDetail() {
     })
   }
 
-  async function onLiquidate() {
+  async function onBuyCollateral() {
     if (!vault || !addresses) return
-    const price = parseUsdcInput(liquidatePrice)
-    await runAction('liquidate', async () => {
-      await approveUsdc(vault, price)
+    const maxPrice = parseUsdcInput(maxAuctionPrice)
+    await runAction('auction-buy', async () => {
+      await approveUsdc(vault, maxPrice)
       const hash = await writeContractAsync({
         address: vault,
-        abi: abis.LoanVault,
-        functionName: 'liquidate',
-        args: [price],
+        abi: auctionAbi,
+        functionName: 'buyCollateral',
+        args: [maxPrice],
       })
       await publicClient!.waitForTransactionReceipt({ hash })
     })
@@ -504,20 +538,48 @@ export function LoanDetail() {
             ) : null}
           </div>
           {status === 4 ? (
-            <div className="mt-4 space-y-2">
+            <div className="mt-4 space-y-3 rounded-lg border border-warn/40 bg-warn-soft p-3">
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div>
+                  <p className="text-ink-muted">Current auction price</p>
+                  <p className="font-mono font-semibold">
+                    {auctionPrice !== undefined ? formatUsdc(auctionPrice) : '…'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-ink-muted">Reserve floor</p>
+                  <p className="font-mono font-semibold">
+                    {auctionReservePrice !== undefined ? formatUsdc(auctionReservePrice) : '…'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-ink-muted">Starting price</p>
+                  <p className="font-mono">
+                    {auctionStartPrice !== undefined ? formatUsdc(auctionStartPrice) : '…'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-ink-muted">Reserve reached in</p>
+                  <p className="font-mono">{auctionCountdown.label ?? '…'}</p>
+                </div>
+              </div>
               <label className="block text-xs text-ink-muted">
-                Liquidation price (USDC)
+                Maximum price you will pay (USDC)
                 <input
-                  value={liquidatePrice}
-                  onChange={(e) => setLiquidatePrice(e.target.value)}
+                  value={maxAuctionPrice}
+                  onChange={(e) => setMaxAuctionPrice(e.target.value)}
                   className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 font-mono text-sm text-ink"
                 />
               </label>
               <Btn
-                onClick={() => void onLiquidate()}
+                onClick={() => void onBuyCollateral()}
                 disabled={!!busy || isPending}
-                label={busy === 'liquidate' ? 'Liquidating…' : 'Liquidate'}
+                label={busy === 'auction-buy' ? 'Buying collateral…' : 'Buy collateral'}
               />
+              <p className="text-[11px] text-ink-muted">
+                The price falls linearly until the reserve floor. The maximum-price input protects
+                this transaction if the displayed quote changes.
+              </p>
             </div>
           ) : null}
           {vault ? (

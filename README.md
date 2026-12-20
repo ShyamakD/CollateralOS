@@ -4,6 +4,12 @@ Programmable asset-backed lending with tokenized loan shares. A borrower pledges
 
 Course project: CS-GY 9223 Intro to Blockchain, Fall 2026.
 
+Contributors: Shyamak Danavale and Saurabh Mokashi.
+
+Defaulted collateral is recovered through a permissionless linear Dutch auction. The price falls
+from 120% of outstanding principal to a 60% reserve floor over 24 hours. Buyers set a maximum
+acceptable price, and the proceeds are distributed pro rata to loan-share holders.
+
 ## Architecture
 
 ```
@@ -12,6 +18,8 @@ CollateralRegistry (ERC-721 assets + liens)
 LoanFactory --clones--> AssetBackedLoan <-> ValuationOracle
                             |
                          LoanVault <-> LoanShareToken (ERC-20)
+                            |  \
+                            |   Dutch auction (default recovery)
                             |
                        ShareMarket (list / buy shares for mUSDC)
 ```
@@ -99,3 +107,4 @@ This repo does not require a Sepolia deploy for local demo. Document the resulti
 - `docs/CHANGE_REQUESTS.md`: approved interface gaps
 - `docs/SECURITY.md`: Slither and security notes
 - `docs/GAS.md`: gas and cost table
+- `docs/DUTCH_AUCTION_REPORT.md`: two-page contribution report and references

@@ -141,3 +141,29 @@ function listingIdsFor(address shareToken) external view returns (uint256[] memo
 The returned ids are in the same order as the entries from `listingsFor`, including inactive
 listings. If approved, the function should be promoted to `IShareMarket` in a future interface
 revision.
+
+## CR-9: Permissionless Dutch-auction collateral recovery
+
+**Requested by:** Saurabh Mokashi
+**Affects:** `ILoanVault`, `LoanVault`, default-flow tests, frontend recovery UI
+**Status:** Implemented for review.
+
+The original `liquidate(uint256 price)` gave a privileged liquidator both exclusive execution
+rights and control over the sale price. After default, the vault now starts a 24-hour linear
+Dutch auction automatically. The starting price is 120% of outstanding principal and the reserve
+floor is 60%. Any address can buy the collateral at the current price, and the buyer supplies a
+maximum acceptable price as slippage protection.
+
+New interface surface:
+
+```solidity
+event AuctionStarted(uint256 startPrice, uint256 reservePrice, uint64 startedAt, uint64 duration);
+event AuctionPurchased(address indexed buyer, uint256 price, uint256 maxPrice);
+
+function buyCollateral(uint256 maxPrice) external;
+function currentAuctionPrice() external view returns (uint256);
+```
+
+`liquidate(uint256)` remains as a backwards-compatible alias, but its argument is now a maximum
+acceptable price. The actual payment is always calculated on-chain from elapsed time. Auction
+proceeds continue through the existing reward-per-share accumulator.

@@ -171,12 +171,13 @@ async function main() {
   const defaultGas = await gasOf(loan.declareDefault());
   rows.push({ action: "declareDefault", gas: defaultGas });
 
-  const price = USDC(5_200_000);
-  await vault.grantRole(await vault.LIQUIDATOR_ROLE(), await liquidator.getAddress());
-  await usdc.mint(await liquidator.getAddress(), price);
-  await usdc.connect(liquidator).approve(vaultAddr, price);
-  const liqGas = await gasOf(vault.connect(liquidator).liquidate(price));
-  rows.push({ action: "liquidate", gas: liqGas });
+  await ethers.provider.send("evm_increaseTime", [12 * 60 * 60]);
+  await ethers.provider.send("evm_mine", []);
+  const maxAuctionPrice = await vault.auctionStartPrice();
+  await usdc.mint(await liquidator.getAddress(), maxAuctionPrice);
+  await usdc.connect(liquidator).approve(vaultAddr, maxAuctionPrice);
+  const auctionGas = await gasOf(vault.connect(liquidator).buyCollateral(maxAuctionPrice));
+  rows.push({ action: "buyCollateral", gas: auctionGas });
 
   // Headline lifecycle: mint + create + 3 deposits + activate + 12 payRevenue + 3 claims
   const lifecycleGas =

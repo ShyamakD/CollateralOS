@@ -285,4 +285,36 @@ describe("Security: reentrancy", function () {
     expect(await token.attackAttempts()).to.be.gt(0n);
     await token.clearAttack();
   });
+
+  it("blocks re-entry while a Dutch-auction buyer pays for collateral", async function () {
+    const stack = await deployWithReentrantToken();
+    const { token, oracle, deployer } = stack;
+    const { loan, vault } = await mintAndCreateLoan(stack);
+
+    await oracle.setMarketIndex(GPU_H100, 500);
+    await loan.checkCovenant();
+    expect(await loan.status()).to.equal(3n); // Breach
+
+    await time.increase(3 * DAY + 1);
+    await loan.declareDefault();
+
+    const maxPrice = await vault.currentAuctionPrice();
+    await token.mint(await deployer.getAddress(), maxPrice);
+    await token.connect(deployer).approve(await vault.getAddress(), maxPrice);
+
+    await token.configure(
+      5, // Attack.BuyCollateral
+      await vault.getAddress(),
+      await loan.getAddress(),
+      ethers.ZeroAddress,
+      0,
+      0,
+      maxPrice
+    );
+
+    await vault.connect(deployer).buyCollateral(maxPrice);
+    expect(await token.attackAttempts()).to.be.gt(0n);
+    expect(await loan.status()).to.equal(6n); // Closed exactly once
+    await token.clearAttack();
+  });
 });

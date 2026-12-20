@@ -10,6 +10,8 @@ interface ILoanVault {
     event Distributed(uint256 amount, uint256 accPerShare);
     event Claimed(address indexed user, uint256 amount);
     event Liquidated(address indexed buyer, uint256 price);
+    event AuctionStarted(uint256 startPrice, uint256 reservePrice, uint64 startedAt, uint64 duration);
+    event AuctionPurchased(address indexed buyer, uint256 price, uint256 maxPrice);
 
     function deposit(uint256 amount) external;
 
@@ -29,7 +31,13 @@ interface ILoanVault {
 
     function onDefault() external;
 
-    function liquidate(uint256 price) external;
+    /// @notice Backwards-compatible alias for buyCollateral. The argument is the
+    ///         buyer's maximum acceptable price, not an administrator-set sale price.
+    function liquidate(uint256 maxPrice) external;
+
+    function buyCollateral(uint256 maxPrice) external;
+
+    function currentAuctionPrice() external view returns (uint256);
 
     function totalRaised() external view returns (uint256);
 

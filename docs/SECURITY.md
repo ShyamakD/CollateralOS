@@ -34,7 +34,8 @@ Notable file lines: `AssetBackedLoan` 95%, `LoanVault` 100%, `LoanFactory` 95.24
 | Requirement | Where | Status |
 |---|---|---|
 | Reentrancy on `claim`, `refund`, `payRevenue` | `test/security/reentrancy.test.ts` + `mocks/ReentrantToken.sol` | Pass |
-| Reentrancy on `ShareMarket.buy` | same file | Pending until `market/ShareMarket.sol` exists (test skips) |
+| Reentrancy on `ShareMarket.buy` | same file | Pass |
+| Dutch-auction slippage, single settlement, reentrancy | default-flow + reentrancy suites | Pass |
 | Anyone may repay on behalf; credited correctly | `test/security/access.test.ts` | Pass |
 | Non-vault `mint` / `burn` | access | Pass |
 | Non-loan `distribute` | access | Pass |
@@ -88,6 +89,6 @@ No High or Critical findings. No code changes required beyond CR-7.
 
 ## Known gaps
 
-1. `ShareMarket.buy` reentrancy test is skipped until WS3 market implementation lands; re-run `npx hardhat test` after `contracts/contracts/market/ShareMarket.sol` compiles.
-2. Branch coverage on `core/` is ~63% (line targets already met). Extra branches are mostly error paths and edge statuses.
-3. Trusted roles (registrar, oracle updater, liquidator) are demo assumptions; see TECH_PLAN Section 13.
+1. Branch coverage on `core/` is ~63% before the Dutch-auction contribution is included in a new coverage run. Extra branches are mostly error paths and edge statuses.
+2. Trusted registrar and oracle-updater roles remain demo assumptions; see TECH_PLAN Section 13.
+3. Auction start and reserve ratios are fixed constants. Production deployment should make them asset-specific risk parameters with delayed governance changes.

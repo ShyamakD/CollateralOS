@@ -11,13 +11,18 @@ interface IShareMarketBuy {
     function buy(uint256 id, uint256 amount) external;
 }
 
+interface IDutchAuctionBuy {
+    function buyCollateral(uint256 maxPrice) external;
+}
+
 contract ReentrantToken is ERC20 {
     enum Attack {
         None,
         Claim,
         Refund,
         PayRevenue,
-        Buy
+        Buy,
+        BuyCollateral
     }
 
     Attack public attack;
@@ -81,6 +86,8 @@ contract ReentrantToken is ERC20 {
             try IAssetBackedLoan(loan).payRevenue(payAmount) {} catch {}
         } else if (current == Attack.Buy && market != address(0)) {
             try IShareMarketBuy(market).buy(listingId, buyAmount) {} catch {}
+        } else if (current == Attack.BuyCollateral) {
+            try IDutchAuctionBuy(vault).buyCollateral(payAmount) {} catch {}
         }
 
         _inAttack = false;

@@ -11,6 +11,7 @@ import {ILoanVault} from "../interfaces/ILoanVault.sol";
 import {ILoanShareToken} from "../interfaces/ILoanShareToken.sol";
 import {IAssetBackedLoan} from "../interfaces/IAssetBackedLoan.sol";
 import {LoanMath} from "../libraries/LoanMath.sol";
+import {DutchAuctionMath} from "../libraries/DutchAuctionMath.sol";
 
 /// @dev Implementation-only callback so the vault can finish recovery (lien release + Closed).
 interface ILoanCloseCallback {
@@ -23,6 +24,10 @@ contract LoanVault is Initializable, AccessControl, ReentrancyGuard, ILoanVault 
     using SafeERC20 for IERC20;
 
     bytes32 public constant LIQUIDATOR_ROLE = keccak256("LIQUIDATOR_ROLE");
+
+    uint256 public constant AUCTION_START_BPS = 12_000;
+    uint256 public constant AUCTION_RESERVE_BPS = 6_000;
+    uint64 public constant AUCTION_DURATION = 1 days;
 
     address public loan;
     ILoanShareToken public shareToken;
@@ -45,6 +50,11 @@ contract LoanVault is Initializable, AccessControl, ReentrancyGuard, ILoanVault 
     bool public closed;
     bool public fundsReleased;
 
+    uint64 public auctionStartedAt;
+    uint64 public auctionDuration;
+    uint256 public auctionStartPrice;
+    uint256 public auctionReservePrice;
+
     error NotLoan();
     error NotShareToken();
     error NotFunding();
@@ -58,6 +68,8 @@ contract LoanVault is Initializable, AccessControl, ReentrancyGuard, ILoanVault 
     error NothingToRefund();
     error NothingToClaim();
     error ZeroSupply();
+    error AuctionNotActive();
+    error PriceAboveMaximum(uint256 currentPrice, uint256 maxPrice);
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
@@ -174,12 +186,44 @@ contract LoanVault is Initializable, AccessControl, ReentrancyGuard, ILoanVault 
 
     function onDefault() external onlyLoan {
         defaulted = true;
+
+        uint256 debt = IAssetBackedLoan(loan).outstandingPrincipal();
+        auctionStartedAt = uint64(block.timestamp);
+        auctionDuration = AUCTION_DURATION;
+        auctionStartPrice = (debt * AUCTION_START_BPS) / LoanMath.BPS;
+        auctionReservePrice = (debt * AUCTION_RESERVE_BPS) / LoanMath.BPS;
+
+        emit AuctionStarted(auctionStartPrice, auctionReservePrice, auctionStartedAt, auctionDuration);
     }
 
-    function liquidate(uint256 price) external onlyRole(LIQUIDATOR_ROLE) nonReentrant {
+    /// @notice Backwards-compatible entry point. `maxPrice` protects the buyer
+    ///         from paying more than expected while the auction price changes.
+    function liquidate(uint256 maxPrice) external nonReentrant {
+        _buyCollateral(maxPrice);
+    }
+
+    function buyCollateral(uint256 maxPrice) external nonReentrant {
+        _buyCollateral(maxPrice);
+    }
+
+    function currentAuctionPrice() public view returns (uint256) {
+        if (!defaulted || closed) revert AuctionNotActive();
+        return DutchAuctionMath.currentPrice(
+            auctionStartPrice,
+            auctionReservePrice,
+            auctionStartedAt,
+            auctionDuration,
+            block.timestamp
+        );
+    }
+
+    function _buyCollateral(uint256 maxPrice) internal {
         if (!defaulted) revert NotDefaulted();
         if (closed) revert AlreadyClosed();
-        if (price == 0) revert ZeroAmount();
+        if (maxPrice == 0) revert ZeroAmount();
+
+        uint256 price = currentAuctionPrice();
+        if (price > maxPrice) revert PriceAboveMaximum(price, maxPrice);
 
         closed = true;
         usdc.safeTransferFrom(msg.sender, address(this), price);
@@ -190,6 +234,7 @@ contract LoanVault is Initializable, AccessControl, ReentrancyGuard, ILoanVault 
 
         _distribute(price);
         emit Liquidated(msg.sender, price);
+        emit AuctionPurchased(msg.sender, price, maxPrice);
     }
 
     function fundingProgressBps() external view returns (uint256) {

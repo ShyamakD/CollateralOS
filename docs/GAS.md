@@ -1,5 +1,8 @@
 # Gas report
 
+> CR-9 adds permissionless Dutch-auction recovery. Regenerate this report with
+> `pnpm gas:report` to replace the legacy `liquidate` measurement with `buyCollateral`.
+
 Generated: **2026-12-12** by `contracts/scripts/gas-report.ts`.
 
 ## Assumptions
