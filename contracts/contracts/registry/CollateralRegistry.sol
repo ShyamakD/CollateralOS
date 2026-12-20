@@ -7,14 +7,14 @@ import {IAccessControl} from "@openzeppelin/contracts/access/IAccessControl.sol"
 import {ICollateralRegistry} from "../interfaces/ICollateralRegistry.sol";
 
 /// @dev Minimal view used by the registry to find the vault owned by a loan.
-///      See docs/CHANGE_REQUESTS.md (CR-1): loans expose `vault()`.
+///      Loans expose `vault()` so the vault may hold encumbered assets.
 interface ILoanVaultView {
     function vault() external view returns (address);
 }
 
 /// @title CollateralRegistry
 /// @notice ERC-721 registry of physical collateral assets with double-pledge protection.
-/// @dev Section 5.2 of docs/TECH_PLAN.md.
+/// @dev See README.md (Design).
 contract CollateralRegistry is ERC721, AccessControl, ICollateralRegistry {
     bytes32 public constant REGISTRAR_ROLE = keccak256("REGISTRAR_ROLE");
     bytes32 public constant LOAN_MANAGER_ROLE = keccak256("LOAN_MANAGER_ROLE");

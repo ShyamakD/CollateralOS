@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 /// @title ILoanVault
 /// @notice Lender funding, refunds, reward-per-share distributions, claims and recovery.
-/// @dev Section 5.7 of docs/TECH_PLAN.md. Do not add functions without a change request.
+/// @dev See README.md (Design).
 interface ILoanVault {
     event Deposited(address indexed lender, uint256 amount);
     event Refunded(address indexed lender, uint256 amount);

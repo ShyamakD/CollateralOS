@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 /// @title IValuationOracle
 /// @notice Market index per asset type plus depreciation-aware collateral valuation.
-/// @dev Section 5.3 of docs/TECH_PLAN.md. Do not add functions without a change request.
+/// @dev See README.md (Design).
 interface IValuationOracle {
     event MarketIndexUpdated(bytes32 indexed assetType, uint16 indexBps, uint64 timestamp);
 

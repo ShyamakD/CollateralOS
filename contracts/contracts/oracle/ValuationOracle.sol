@@ -7,7 +7,7 @@ import {IValuationOracle} from "../interfaces/IValuationOracle.sol";
 
 /// @title ValuationOracle
 /// @notice Market index per asset type plus depreciation-aware collateral valuation.
-/// @dev Section 5.3 of docs/TECH_PLAN.md.
+/// @dev See README.md (Design).
 contract ValuationOracle is AccessControl, IValuationOracle {
     bytes32 public constant UPDATER_ROLE = keccak256("UPDATER_ROLE");
 

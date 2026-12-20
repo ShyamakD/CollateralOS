@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 /// @title ICollateralRegistry
 /// @notice ERC-721 registry of physical collateral assets with lien tracking.
-/// @dev Section 5.2 of docs/TECH_PLAN.md. Do not add functions without a change request.
+/// @dev See README.md (Design).
 interface ICollateralRegistry {
     struct Asset {
         bytes32 assetType; // keccak256("GPU_H100"), keccak256("REAL_ESTATE"), ...

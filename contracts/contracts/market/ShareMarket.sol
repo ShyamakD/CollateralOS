@@ -8,7 +8,7 @@ import {IShareMarket} from "../interfaces/IShareMarket.sol";
 
 /// @title ShareMarket
 /// @notice Intent-only secondary market for loan shares. Shares stay with the seller until a buy.
-/// @dev Section 5.8 of docs/TECH_PLAN.md. No escrow: listings record intent and buy settles atomically.
+/// @dev See README.md (Design). No escrow: listings record intent and buy settles atomically.
 contract ShareMarket is IShareMarket, ReentrancyGuard {
     using SafeERC20 for IERC20;
 

@@ -1,11 +1,9 @@
 import { ethers } from "hardhat";
-import * as fs from "fs";
-import * as path from "path";
 
 const GPU_H100 = ethers.keccak256(ethers.toUtf8Bytes("GPU_H100"));
 const USDC = (dollars: number | bigint) => BigInt(dollars) * 1_000_000n;
 
-/** Assumptions fixed for docs/GAS.md (do not silently change without updating the report). */
+/** Assumptions behind the cost table in the README (update both together). */
 const REPORT_DATE = "2026-12-12";
 const ETH_USD = 3000;
 const L1_GAS_PRICE_GWEI = 5;
@@ -238,9 +236,7 @@ Secondary market (\`list\` / \`buy\`), covenant checks, default, and liquidation
 headline so it matches a clean repayment path.
 `;
 
-  const outPath = path.join(__dirname, "..", "..", "docs", "GAS.md");
-  fs.writeFileSync(outPath, md);
-  console.log(`Wrote ${outPath}`);
+  console.log(md);
   console.log(
     `Headline: A 12-period loan with 3 lenders costs ${fmtUsd(lifecycleL1)} on L1 vs ${fmtUsd(lifecycleBase)} on Base.`
   );

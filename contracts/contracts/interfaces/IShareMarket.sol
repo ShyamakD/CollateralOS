@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 /// @title IShareMarket
 /// @notice Intent-only secondary market for loan shares (no escrow).
-/// @dev Section 5.8 of docs/TECH_PLAN.md. Do not add functions without a change request.
+/// @dev See README.md (Design).
 interface IShareMarket {
     struct Listing {
         address seller;

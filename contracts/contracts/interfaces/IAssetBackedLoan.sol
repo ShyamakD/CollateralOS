@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 /// @title IAssetBackedLoan
 /// @notice Core loan state machine: funding, accrual, covenant, waterfall, default.
-/// @dev Section 5.5 of docs/TECH_PLAN.md. Do not add functions without a change request.
+/// @dev See README.md (Design).
 interface IAssetBackedLoan {
     enum Status {
         Funding,
