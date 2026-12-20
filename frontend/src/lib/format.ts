@@ -1,4 +1,4 @@
-import { formatUnits, parseUnits } from 'viem'
+import { BaseError, ContractFunctionRevertedError, formatUnits, parseUnits } from 'viem'
 
 export const USDC_DECIMALS = 6
 export const SHARE_DECIMALS = 6
@@ -75,4 +75,21 @@ export type LoanStatusName = (typeof LOAN_STATUS)[number]
 
 export function statusName(status: number): LoanStatusName {
   return LOAN_STATUS[status] ?? 'Funding'
+}
+
+/** Short, human-readable message for a failed wallet/contract call. */
+export function errorMessage(err: unknown, fallback: string): string {
+  if (err instanceof BaseError) {
+    const revert = err.walk((e) => e instanceof ContractFunctionRevertedError)
+    if (revert instanceof ContractFunctionRevertedError) {
+      const name = revert.data?.errorName
+      if (name) {
+        const words = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+        return `Transaction reverted: ${words}`
+      }
+      if (revert.reason) return `Transaction reverted: ${revert.reason}`
+    }
+    return err.shortMessage || fallback
+  }
+  return err instanceof Error ? err.message : fallback
 }

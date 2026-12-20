@@ -10,7 +10,7 @@ import { abis } from '../config/contracts'
 import { useDeployments } from '../hooks/useDeployments'
 import { NotDeployed } from '../components/NotDeployed'
 import { shortAddress } from '../config/hardhatAccounts'
-import { formatShares, formatUsdc, parseSharePriceInput, parseSharesInput } from '../lib/format'
+import { formatShares, formatUsdc, parseSharePriceInput, parseSharesInput, errorMessage } from '../lib/format'
 
 type Listing = {
   seller: Address
@@ -152,7 +152,7 @@ export function Market() {
       await publicClient!.waitForTransactionReceipt({ hash })
       await refreshListings()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'List failed')
+      setError(errorMessage(err, 'List failed'))
     } finally {
       setBusy(false)
     }
@@ -175,7 +175,7 @@ export function Market() {
       await publicClient!.waitForTransactionReceipt({ hash })
       await refreshListings()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Buy failed')
+      setError(errorMessage(err, 'Buy failed'))
     } finally {
       setBusy(false)
     }
@@ -194,7 +194,7 @@ export function Market() {
       await publicClient!.waitForTransactionReceipt({ hash })
       await refreshListings()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Cancel failed')
+      setError(errorMessage(err, 'Cancel failed'))
     } finally {
       setBusy(false)
     }

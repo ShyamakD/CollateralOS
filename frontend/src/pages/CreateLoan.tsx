@@ -12,7 +12,7 @@ import { abis } from '../config/contracts'
 import { useDeployments } from '../hooks/useDeployments'
 import { NotDeployed } from '../components/NotDeployed'
 import { DEMO_DEFAULTS, GPU_H100 } from '../lib/constants'
-import { parseUsdcInput } from '../lib/format'
+import { parseUsdcInput, errorMessage } from '../lib/format'
 import { keccak256, toBytes } from 'viem'
 
 type OwnedAsset = {
@@ -190,7 +190,7 @@ export function CreateLoan() {
       if (loanAddress) navigate(`/loans/${loanAddress}`)
       else navigate('/')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Transaction failed')
+      setError(errorMessage(err, 'Transaction failed'))
       setStep('idle')
     }
   }

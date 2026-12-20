@@ -5,7 +5,7 @@ import { useDeployments } from '../hooks/useDeployments'
 import { NotDeployed } from '../components/NotDeployed'
 import { DEMO_ACCOUNTS } from '../config/hardhatAccounts'
 import { GPU_H100 } from '../lib/constants'
-import { formatBps, formatUsdc } from '../lib/format'
+import { formatBps, formatUsdc, errorMessage } from '../lib/format'
 
 export function OracleAdmin() {
   const { address } = useAccount()
@@ -69,11 +69,11 @@ export function OracleAdmin() {
       await refetch()
       setMessage(`GPU_H100 index set to ${indexBps} bps.`)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Update failed')
+      setError(errorMessage(err, 'Update failed'))
     }
   }
 
-  async function onAdvanceTime() {
+  async function onAdvanceTime(seconds = advanceSeconds) {
     setError(null)
     setMessage(null)
     try {
@@ -85,7 +85,7 @@ export function OracleAdmin() {
           jsonrpc: '2.0',
           id: 1,
           method: 'evm_increaseTime',
-          params: [advanceSeconds],
+          params: [seconds],
         }),
       })
       const increaseJson = (await increase.json()) as { error?: { message: string } }
@@ -104,12 +104,10 @@ export function OracleAdmin() {
       const mineJson = (await mine.json()) as { error?: { message: string } }
       if (mineJson.error) throw new Error(mineJson.error.message)
 
-      setMessage(`Advanced time by ${advanceSeconds}s and mined a block.`)
+      setMessage(`Advanced time by ${seconds}s and mined a block.`)
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : 'evm_increaseTime failed (local Hardhat node only)',
+        errorMessage(err, 'evm_increaseTime failed (local Hardhat node only)'),
       )
     }
   }
@@ -128,7 +126,7 @@ export function OracleAdmin() {
       setSampleValue(value)
     } catch (err) {
       setSampleValue(null)
-      setError(err instanceof Error ? err.message : 'valueOf failed')
+      setError(errorMessage(err, 'valueOf failed'))
     }
   }
 
@@ -231,19 +229,21 @@ export function OracleAdmin() {
             type="button"
             onClick={() => {
               setAdvanceSeconds(180)
+              void onAdvanceTime(180)
             }}
             className="rounded-lg border border-line px-3 py-2 text-xs font-semibold"
           >
-            3 min (cure)
+            +3 min (cure)
           </button>
           <button
             type="button"
             onClick={() => {
               setAdvanceSeconds(300)
+              void onAdvanceTime(300)
             }}
             className="rounded-lg border border-line px-3 py-2 text-xs font-semibold"
           >
-            5 min (period)
+            +5 min (period)
           </button>
         </div>
       </div>

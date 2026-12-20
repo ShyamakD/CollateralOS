@@ -7,7 +7,7 @@ import {
   useReadContracts,
   useWriteContract,
 } from 'wagmi'
-import { parseAbi, parseAbiItem, type Address, zeroAddress } from 'viem'
+import { formatUnits, parseAbi, parseAbiItem, type Address, zeroAddress } from 'viem'
 import { abis } from '../config/contracts'
 import { useDeployments } from '../hooks/useDeployments'
 import { NotDeployed } from '../components/NotDeployed'
@@ -17,7 +17,7 @@ import { FundingBar } from '../components/FundingBar'
 import { CureCountdown } from '../components/CureCountdown'
 import { WaterfallChart, type WaterfallRow } from '../components/WaterfallChart'
 import { HoldersTable, type HolderRow } from '../components/HoldersTable'
-import { formatUsdc, MAX_UINT256, parseUsdcInput, payoffWithBuffer } from '../lib/format'
+import { formatUsdc, MAX_UINT256, parseUsdcInput, payoffWithBuffer, errorMessage } from '../lib/format'
 import { shortAddress } from '../config/hardhatAccounts'
 import { useCureCountdown } from '../hooks/useCureCountdown'
 
@@ -41,7 +41,8 @@ export function LoanDetail() {
   const [depositAmount, setDepositAmount] = useState('1000000')
   const [revenueAmount, setRevenueAmount] = useState('700000')
   const [repayAmount, setRepayAmount] = useState('')
-  const [maxAuctionPrice, setMaxAuctionPrice] = useState('7200000')
+  const [maxAuctionPrice, setMaxAuctionPrice] = useState('')
+  const [maxPriceTouched, setMaxPriceTouched] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [waterfall, setWaterfall] = useState<WaterfallRow[]>([])
   const [holders, setHolders] = useState<HolderRow[]>([])
@@ -123,6 +124,13 @@ export function LoanDetail() {
   const auctionDuration = auctionReads.data?.[2]?.result as bigint | undefined
   const auctionStartPrice = auctionReads.data?.[3]?.result as bigint | undefined
   const auctionReservePrice = auctionReads.data?.[4]?.result as bigint | undefined
+
+  // Default the max price to the live quote plus 1% slippage until the user edits it.
+  useEffect(() => {
+    if (maxPriceTouched || auctionPrice === undefined) return
+    const withBuffer = (auctionPrice * 101n + 99n) / 100n
+    setMaxAuctionPrice(formatUnits((withBuffer + 999_999n) / 1_000_000n * 1_000_000n, 6))
+  }, [auctionPrice, maxPriceTouched])
   const auctionEndsAt =
     auctionStartedAt !== undefined && auctionDuration !== undefined
       ? auctionStartedAt + auctionDuration
@@ -218,7 +226,7 @@ export function LoanDetail() {
       await loanReads.refetch()
       await refreshEvents()
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Action failed')
+      setActionError(errorMessage(err, 'Action failed'))
     } finally {
       setBusy(null)
     }
@@ -391,14 +399,16 @@ export function LoanDetail() {
         <div className="rounded-xl border border-line bg-panel px-4 py-3 text-sm">
           <p className="text-ink-muted">Outstanding</p>
           <p className="font-mono text-lg font-semibold tabular-nums">
-            {outstanding !== undefined ? formatUsdc(outstanding) : '…'}
+            {(status === 5 || status === 6) ? 'Settled' : outstanding !== undefined ? formatUsdc(outstanding) : '…'}
           </p>
+          {(status === 5 || status === 6) ? null : (<>
           <p className="mt-1 text-ink-muted">
             Interest {interest !== undefined ? formatUsdc(interest) : '…'}
           </p>
           <p className="text-ink-muted">
             Reserve {reserve !== undefined ? formatUsdc(reserve) : '…'}
           </p>
+          </>)}
           {nextDue && (status === 2 || status === 3) ? (
             <p className="mt-1 text-xs text-ink-muted">
               Next due {new Date(Number(nextDue) * 1000).toLocaleString()}
@@ -414,7 +424,11 @@ export function LoanDetail() {
       ) : null}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        {ltvBps !== undefined && maxLtvBps !== undefined ? (
+        {(status === 5 || status === 6) ? (
+          <div className="rounded-xl border border-line bg-panel p-5 text-sm text-ink-muted">
+            Loan closed. LTV no longer applies.
+          </div>
+        ) : ltvBps !== undefined && maxLtvBps !== undefined ? (
           <LtvGauge ltvBps={ltvBps} maxLtvBps={maxLtvBps} />
         ) : (
           <div className="rounded-xl border border-line bg-panel p-5 text-sm text-ink-muted">
@@ -567,7 +581,10 @@ export function LoanDetail() {
                 Maximum price you will pay (USDC)
                 <input
                   value={maxAuctionPrice}
-                  onChange={(e) => setMaxAuctionPrice(e.target.value)}
+                  onChange={(e) => {
+                    setMaxPriceTouched(true)
+                    setMaxAuctionPrice(e.target.value)
+                  }}
                   className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 font-mono text-sm text-ink"
                 />
               </label>
